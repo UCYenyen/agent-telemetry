@@ -63,7 +63,7 @@ class AgentSessionManager
         $room = $hub->createSessionRoom($title, $ownerEmail, $name);
         $concordFlags = $agent === 'claude' ? $hub->vpsClaudeConfig($room, $ownerEmail, $name, $title) : null;
 
-        if (! $useOpenRouter && ! $this->tmux->create($name, $this->command($agent, $model, $title, $concordFlags), $workdir)) {
+        if (! $useOpenRouter && ! $this->tmux->create($name, $this->command($agent, $model, $title, $concordFlags), '/root')) {
             Log::warning("[session] tmux session creation failed for {$name}");
         }
 
@@ -177,7 +177,7 @@ class AgentSessionManager
 
         $this->tmux->kill($session->name);
 
-        if (! $this->tmux->create($session->name, $this->command($session->agent, $session->model ?: 'auto', $session->title, $concordFlags, $resume), $workdir)) {
+        if (! $this->tmux->create($session->name, $this->command($session->agent, $session->model ?: 'auto', $session->title, $concordFlags, $resume), '/root')) {
             Log::warning("[session] tmux session restart failed for {$session->name}");
         }
 
@@ -411,7 +411,7 @@ class AgentSessionManager
         [$mcpConfig, $settings] = $concordFlags ?? [null, null];
 
         return sprintf(
-            'claude %s%s--permission-mode %s --model %s --effort %s --autocompact auto -n %s --remote-control %s',
+            'nsenter -t 1 -m -u -i -n -p -- runuser -u ubuntu -- /home/ubuntu/applications/agent-claude.sh %s%s--permission-mode %s --model %s --effort %s --autocompact auto -n %s --remote-control %s',
             $resume ? '--continue ' : '',
             $mcpConfig ? sprintf('--mcp-config %s --settings %s ', escapeshellarg($mcpConfig), escapeshellarg($settings)) : '',
             escapeshellarg($defaults['permission_mode']),
