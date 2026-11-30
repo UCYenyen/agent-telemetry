@@ -6,6 +6,7 @@ use App\Models\AgentSession;
 use App\Models\SessionMessage;
 use App\Services\ConcordHubService;
 use App\Services\OpenRouter;
+use App\Services\SessionHandoff;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 
@@ -21,9 +22,14 @@ class ReplyViaOpenRouter implements ShouldQueue
 
     public function __construct(public AgentSession $session, public string $prompt) {}
 
-    public function handle(OpenRouter $openRouter): void
+    public function handle(OpenRouter $openRouter, SessionHandoff $handoff): void
     {
+        // Turns from before the last switch are in the handoff file, so they are not sent twice
+        $since = (int) $this->session->messages()->where('role', 'system')->where('content', 'like', SessionHandoff::MARKER.'%')->max('id');
+
         $history = $this->session->messages()
+            ->where('id', '>', $since)
+            ->whereIn('role', ['user', 'assistant'])
             ->latest('id')
             ->limit(16)
             ->get()
@@ -35,6 +41,10 @@ class ReplyViaOpenRouter implements ShouldQueue
         // A message with images is already the prompt, as content parts
         if (! $history || (is_string(end($history)['content']) && end($history)['content'] !== $this->prompt)) {
             $history[] = ['role' => 'user', 'content' => $this->prompt];
+        }
+
+        if ($since && ($carried = $handoff->contents($this->session)) !== '') {
+            array_unshift($history, ['role' => 'system', 'content' => "This session was switched to you from another AI agent. The conversation before the switch follows; carry on from it.\n\n{$carried}"]);
         }
 
         $model = $this->session->model;

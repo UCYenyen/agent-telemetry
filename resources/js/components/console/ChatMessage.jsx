@@ -20,7 +20,7 @@ export default function ChatMessage({ message, avatar, sender, thinkingSteps = [
             </div>
             <div className="ow-msg-content cc-turn-content">
                 <div className="ow-msg-header cc-turn-header">
-                    <span className="cc-sender-name">{sender ?? (isUser ? 'YOU' : 'CLAUDE CODE AGENT')}</span>
+                    <span className="cc-sender-name">{sender ?? (isUser ? 'YOU' : message.role === 'system' ? 'SYSTEM' : 'CLAUDE CODE AGENT')}</span>
                     {message.sender_account && <span className="cc-account-pill">{message.sender_account}</span>}
                     {message.model && <span className="cc-model-tag">// {message.model}</span>}
                     {message.created_at && <span>{formatTime(message.created_at)}</span>}

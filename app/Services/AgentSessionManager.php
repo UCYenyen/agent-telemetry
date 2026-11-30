@@ -42,7 +42,7 @@ class AgentSessionManager
 
     private const REMOTE_URL = '/https:\/\/(claude\.ai\/code\/[^\s\x1b]+|antigravity\.google(?:\.com)?\/[^\s\x1b]+)/';
 
-    public function __construct(private Tmux $tmux, private OpenRouter $openRouter) {}
+    public function __construct(private Tmux $tmux, private OpenRouter $openRouter, private SessionHandoff $handoff) {}
 
     /**
      * Deploys a session and its group chat. A Claude session starts already connected to that
@@ -168,9 +168,21 @@ class AgentSessionManager
     /**
      * Moves a session to another provider by hand. The choice is final: failover is turned off so
      * the monitor never swaps the agent back, and a CLI agent is relaunched in its tmux session.
+     * The conversation so far goes with it (SessionHandoff), so the new agent keeps the context.
      */
     public function switchAgent(AgentSession $session, string $agent, string $model): void
     {
+        $from = $session->agent;
+        $handoff = $agent !== $from ? $this->handoff->record($session) : null;
+
+        if ($handoff) {
+            $session->messages()->create([
+                'role' => 'system',
+                'content' => sprintf('%s Switched from %s (%s) to %s (%s). The conversation so far was carried over.', SessionHandoff::MARKER, $this->handoff->label($from), $session->model ?: 'default', $this->handoff->label($agent), $model),
+                'model' => $model,
+            ]);
+        }
+
         $session->fill([
             'agent' => $agent,
             'model' => $model,
@@ -184,7 +196,7 @@ class AgentSessionManager
             return;
         }
 
-        $this->restart($session, resume: false);
+        $this->restart($session, resume: false, prompt: $handoff ? $this->handoff->prompt($from, $handoff) : null);
     }
 
     /**
@@ -192,7 +204,7 @@ class AgentSessionManager
      * session record, its chat history and its group chat. With $resume, Claude picks up the
      * most recent conversation in the working directory (--continue).
      */
-    public function restart(AgentSession $session, bool $resume = true): AgentSession
+    public function restart(AgentSession $session, bool $resume = true, ?string $prompt = null): AgentSession
     {
         $session->fill(['state' => 'idle', 'fallback_triggered' => false, 'fallback_stage' => 0]);
 
@@ -217,7 +229,7 @@ class AgentSessionManager
 
         $this->tmux->kill($session->name);
 
-        if (! $this->tmux->create($session->name, $this->command($session, $concordFlags, $resume), self::TMUX_CWD)) {
+        if (! $this->tmux->create($session->name, $this->command($session, $concordFlags, $resume, $prompt), self::TMUX_CWD)) {
             Log::warning("[session] tmux session restart failed for {$session->name}");
         }
 
@@ -445,13 +457,13 @@ class AgentSessionManager
      * The shell line typed into the session's tmux pane. Both CLIs run on the host (see
      * docker/agy and docker/agent-claude.sh), which start in the session's working directory.
      */
-    private function command(AgentSession $session, ?array $concordFlags = null, bool $resume = false): string
+    private function command(AgentSession $session, ?array $concordFlags = null, bool $resume = false, ?string $prompt = null): string
     {
         $model = $session->model ?: 'auto';
         $workdir = $session->workdir ?: Setting::read('defaults')['workdir'];
 
         if ($session->agent === 'antigravity') {
-            return sprintf('AGENT_WORKDIR=%s %s --mode accept-edits --model %s --remote-control', escapeshellarg($workdir), config('agenthost.agy_bin'), escapeshellarg($model));
+            return sprintf('AGENT_WORKDIR=%s %s --mode accept-edits --model %s --remote-control%s', escapeshellarg($workdir), config('agenthost.agy_bin'), escapeshellarg($model), $prompt ? ' --prompt-interactive '.escapeshellarg($prompt) : '');
         }
 
         $defaults = Setting::read('defaults');
@@ -461,7 +473,7 @@ class AgentSessionManager
         [$mcpConfig, $settings] = $concordFlags ?? [null, null];
 
         return sprintf(
-            'nsenter -t 1 -m -u -i -n -p -- runuser -u ubuntu -- env AGENT_WORKDIR=%s AGENT_SESSION_ID=%s AGENT_RESUME=%d %s %s--permission-mode %s --model %s --effort %s --autocompact auto -n %s --remote-control %s',
+            'nsenter -t 1 -m -u -i -n -p -- runuser -u ubuntu -- env AGENT_WORKDIR=%s AGENT_SESSION_ID=%s AGENT_RESUME=%d %s %s--permission-mode %s --model %s --effort %s --autocompact auto -n %s --remote-control %s%s',
             escapeshellarg($workdir),
             escapeshellarg((string) $session->claude_session_id),
             $resume ? 1 : 0,
@@ -472,6 +484,7 @@ class AgentSessionManager
             escapeshellarg($effort ?? $defaults['claude_effort']),
             escapeshellarg($title),
             escapeshellarg($title),
+            $prompt ? ' '.escapeshellarg($prompt) : '',
         );
     }
 

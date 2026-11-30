@@ -108,9 +108,9 @@
     "semantic_hash": ""
   },
   "app/Jobs/ReplyViaOpenRouter.php": {
-    "mtime": 1796000029.65293,
-    "seen": 1796000140.0469627,
-    "ast_hash": "b6f49efc199e423b2cf32de1a46fb419",
+    "mtime": 1796002697.3029132,
+    "seen": 1796002763.3613658,
+    "ast_hash": "a7386e984a231865027f897641894623",
     "semantic_hash": ""
   },
   "app/Jobs/RunCouncilDeliberation.php": {
@@ -168,9 +168,9 @@
     "semantic_hash": ""
   },
   "app/Services/AgentSessionManager.php": {
-    "mtime": 1795999991.5566232,
-    "seen": 1796000140.0469835,
-    "ast_hash": "661878be9cca8bc6dc52f2cba34bf086",
+    "mtime": 1796002687.365804,
+    "seen": 1796002763.3613913,
+    "ast_hash": "a77405d18220f2e4b18f19f4c8684457",
     "semantic_hash": ""
   },
   "app/Services/CouncilService.php": {
@@ -396,9 +396,9 @@
     "semantic_hash": ""
   },
   "resources/js/components/console/ChatMessage.jsx": {
-    "mtime": 1795797673.6798835,
-    "seen": 1796000140.0470665,
-    "ast_hash": "0e52d687e8cd790c372c2d38f3b21a3b",
+    "mtime": 1796002697.4109144,
+    "seen": 1796002763.3615015,
+    "ast_hash": "e89210b32872f68d7e97810b0ea0304c",
     "semantic_hash": ""
   },
   "resources/js/components/console/ChatPane.jsx": {
@@ -900,9 +900,9 @@
     "semantic_hash": ""
   },
   "tests/Feature/AgentSessionTest.php": {
-    "mtime": 1796000115.7766535,
-    "seen": 1796000140.0471742,
-    "ast_hash": "fc9382b4dc02a127b91f694e5db51303",
+    "mtime": 1796002720.9401727,
+    "seen": 1796002763.3616364,
+    "ast_hash": "cd830eb1812f627b48cdb91466e1a582",
     "semantic_hash": ""
   },
   "tests/Feature/CouncilTest.php": {
@@ -1191,6 +1191,12 @@
     "mtime": 1795797673.6838834,
     "seen": 1796000140.0471828,
     "ast_hash": "cf1a5ec2c5c9e2aaab0fab6b62a543d2",
+    "semantic_hash": ""
+  },
+  "app/Services/SessionHandoff.php": {
+    "mtime": 1796002666.864579,
+    "seen": 1796002763.361401,
+    "ast_hash": "f3f9b7274244a0ad9727b94d2cf8feed",
     "semantic_hash": ""
   },
   "package-lock.json": {
