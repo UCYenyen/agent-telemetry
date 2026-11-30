@@ -45,6 +45,41 @@ class AgentSessionTest extends TestCase
         Process::assertRan(fn ($process) => in_array('-l', $process->command, true) && str_contains(end($process->command), "-n 'x\"; rm -rf ~; \"'"));
     }
 
+    public function test_chosen_provider_deploys_with_failover_off_and_auto_with_it_on(): void
+    {
+        Process::fake(fn (PendingProcess $process) => Process::result(exitCode: $process->command[1] === 'has-session' ? 1 : 0));
+
+        $this->postJson('/api/sessions', ['title' => 'Picked', 'agent' => 'claude', 'workdir' => '/tmp'])
+            ->assertCreated()
+            ->assertJsonPath('fallback_enabled', false);
+
+        $this->postJson('/api/sessions', ['title' => 'Cascade', 'agent' => 'auto', 'workdir' => '/tmp'])
+            ->assertCreated()
+            ->assertJsonPath('fallback_enabled', true);
+    }
+
+    public function test_switching_provider_relaunches_the_new_cli_and_disarms_failover(): void
+    {
+        $alive = true;
+        Process::fake(function (PendingProcess $process) use (&$alive) {
+            if (($process->command[1] ?? null) === 'kill-session') {
+                $alive = false;
+            }
+
+            return Process::result(exitCode: ($process->command[1] ?? null) === 'has-session' && ! $alive ? 1 : 0);
+        });
+        $session = AgentSession::create(['name' => 'Agent_sw', 'title' => 'S', 'agent' => 'antigravity', 'model' => 'gemini-3.8-flash-medium', 'fallback_enabled' => true, 'fallback_stage' => 1, 'fallback_triggered' => true]);
+
+        $this->patchJson("/api/sessions/{$session->id}", ['agent' => 'claude'])
+            ->assertOk()
+            ->assertJsonPath('agent', 'claude')
+            ->assertJsonPath('fallback_enabled', false)
+            ->assertJsonPath('fallback_stage', 0);
+
+        Process::assertRan(fn ($process) => $process->command === ['tmux', 'kill-session', '-t', 'Agent_sw']);
+        Process::assertRan(fn ($process) => in_array('-l', $process->command, true) && str_contains(end($process->command), 'agent-claude.sh'));
+    }
+
     public function test_restart_relaunches_tmux_session_and_resumes_conversation(): void
     {
         $alive = true;
@@ -65,8 +100,8 @@ class AgentSessionTest extends TestCase
             ->assertJsonPath('fallback_stage', 0);
 
         Process::assertRan(fn ($process) => $process->command === ['tmux', 'kill-session', '-t', 'Agent_restart']);
-        Process::assertRan(fn ($process) => in_array('new-session', $process->command, true) && in_array('/srv/app', $process->command, true));
-        Process::assertRan(fn ($process) => in_array('-l', $process->command, true) && str_starts_with(end($process->command), 'claude --continue '));
+        Process::assertRan(fn ($process) => in_array('new-session', $process->command, true) && in_array('/root', $process->command, true));
+        Process::assertRan(fn ($process) => in_array('-l', $process->command, true) && str_contains(end($process->command), 'agent-claude.sh --continue '));
         $this->assertSame(1, $session->messages()->count());
     }
 

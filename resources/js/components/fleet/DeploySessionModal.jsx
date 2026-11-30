@@ -14,7 +14,7 @@ const ENGINES = [
 
 function DeployForm({ onClose, onDeployed }) {
     const { state, run, toast } = useApp();
-    const [form, setForm] = useState({ title: '', agent: 'auto', model: '', workdir: state.defaults.workdir || '/root' });
+    const [form, setForm] = useState({ title: '', agent: 'claude', model: '', workdir: state.defaults.workdir || '/root', fallback_enabled: false });
     const [submitting, setSubmitting] = useState(false);
     const models = modelsForAgent(state.models, form.agent);
     const useOpenRouter = form.agent === 'openrouter';
@@ -45,14 +45,14 @@ function DeployForm({ onClose, onDeployed }) {
             </div>
             <div className="field">
                 <label className="check-label boxed">
-                    <input type="checkbox" checked={useOpenRouter} onChange={(event) => setForm((current) => ({ ...current, agent: event.target.checked ? 'openrouter' : 'auto', model: '' }))} />
+                    <input type="checkbox" checked={useOpenRouter} onChange={(event) => setForm((current) => ({ ...current, agent: event.target.checked ? 'openrouter' : 'claude', model: '', fallback_enabled: false }))} />
                     <span>USE OPENROUTER API FOR THIS AGENT (TOGGLE)</span>
                 </label>
             </div>
             <div className="grid2">
                 <div className="field">
                     <label htmlFor="new-agent">Engine Provider</label>
-                    <select id="new-agent" value={form.agent} onChange={(event) => setForm((current) => ({ ...current, agent: event.target.value, model: '' }))}>
+                    <select id="new-agent" value={form.agent} onChange={(event) => setForm((current) => ({ ...current, agent: event.target.value, model: '', fallback_enabled: event.target.value === 'auto' && Boolean(state.defaults.fallback_enabled) }))}>
                         {ENGINES.map(([value, label]) => (
                             <option key={value} value={value}>
                                 {label}
@@ -65,6 +65,14 @@ function DeployForm({ onClose, onDeployed }) {
                     <ModelSelect id="new-model" models={models} value={form.model} onChange={set('model')} />
                 </div>
             </div>
+            {form.agent !== 'openrouter' && (
+                <div className="field">
+                    <label className="check-label boxed">
+                        <input type="checkbox" checked={form.fallback_enabled} onChange={(event) => set('fallback_enabled')(event.target.checked)} />
+                        <span>AUTO-FAILOVER TO THE NEXT PROVIDER WHEN A LIMIT IS HIT</span>
+                    </label>
+                </div>
+            )}
             <div className="field">
                 <label htmlFor="new-workdir">Target Working Directory</label>
                 <input type="text" id="new-workdir" value={form.workdir} onChange={(event) => set('workdir')(event.target.value)} />

@@ -1,6 +1,6 @@
 import { useApp } from '../../context/AppContext';
 import { api } from '../../lib/api';
-import { agentKind } from '../../lib/agents';
+import { AGENTS, agentKind } from '../../lib/agents';
 import AgentBadge from '../common/AgentBadge';
 import OpenRouterToggle from '../common/OpenRouterToggle';
 import FailoverBadge from './FailoverBadge';
@@ -15,6 +15,13 @@ export default function SessionCard({ session, onOpenConsole }) {
     const toggleOpenRouter = (enabled) => {
         toast(`${enabled ? 'Enabling' : 'Disabling'} OpenRouter API for session…`);
         run(() => api.patch(url, { use_openrouter: enabled }), `OpenRouter API ${enabled ? 'ENABLED' : 'DISABLED'} for session`);
+    };
+
+    const switchAgent = (agent) => {
+        if (agent === kind) return;
+        if (window.confirm(`Switch "${session.title || session.name}" to ${AGENTS[agent].label}? ${agent === 'openrouter' ? 'Prompts go to the OpenRouter API.' : 'The agent is relaunched in its tmux session.'} Auto-failover is turned off.`)) {
+            run(() => api.patch(url, { agent }), `Session switched to ${AGENTS[agent].label}`);
+        }
     };
 
     const toggleFailover = () => {
@@ -39,6 +46,13 @@ export default function SessionCard({ session, onOpenConsole }) {
                 <div className="session-top">
                     <span className="session-name">{session.title}</span>
                     <AgentBadge kind={kind} label={kind === 'openrouter' ? 'OPENROUTER API' : undefined} />
+                    <select className="agent-switch" value={kind} onChange={(event) => switchAgent(event.target.value)} aria-label="Provider" title="Provider this session runs on">
+                        {Object.entries(AGENTS).map(([value, agent]) => (
+                            <option key={value} value={value}>
+                                {agent.label}
+                            </option>
+                        ))}
+                    </select>
                     <OpenRouterToggle on={kind === 'openrouter'} onToggle={toggleOpenRouter} title="Toggle whether this agent uses OpenRouter API" />
                     <FailoverBadge session={session} onToggle={toggleFailover} />
                 </div>

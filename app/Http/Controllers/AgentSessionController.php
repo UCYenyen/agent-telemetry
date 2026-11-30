@@ -21,6 +21,7 @@ class AgentSessionController extends Controller
             'model' => ['nullable', 'string', 'max:200'],
             'workdir' => ['required', 'string', 'max:500'],
             'use_openrouter' => ['boolean'],
+            'fallback_enabled' => ['sometimes', 'boolean'],
         ]);
 
         $session = $this->manager->start(
@@ -30,6 +31,7 @@ class AgentSessionController extends Controller
             $data['workdir'],
             $data['use_openrouter'] ?? false,
             (string) data_get($request->session()->get('agent_host.user'), 'email', ''),
+            $data['fallback_enabled'] ?? null,
         );
 
         return response()->json($session, 201);
@@ -45,8 +47,14 @@ class AgentSessionController extends Controller
         $data = $request->validate([
             'model' => ['sometimes', 'string', 'max:200'],
             'use_openrouter' => ['sometimes', 'boolean'],
+            'agent' => ['sometimes', Rule::in(['claude', 'antigravity', 'openrouter'])],
             'fallback_enabled' => ['sometimes', 'boolean'],
         ]);
+
+        if (isset($data['agent'])) {
+            $this->manager->switchAgent($agentSession, $data['agent'], $data['model'] ?? $this->manager->defaultModel($data['agent']));
+            unset($data['model']);
+        }
 
         if (isset($data['model'])) {
             $this->manager->switchModel($agentSession, $data['model']);

@@ -12,27 +12,24 @@ use Illuminate\Support\Str;
 
 class AgentSessionManager
 {
+    // Only messages that mean the CLI has stopped working. Claude Code shows warnings such as
+    // "Approaching weekly limit" at startup, and it retries 429s and overloads by itself.
     private const CLAUDE_LIMITS = [
-        'usage limit reached',
-        'rate limit',
-        'weekly limit',
-        'session limit',
-        'please try again at',
+        'limit reached',
+        'hit your limit',
         'out of extra usage',
         'credit balance too low',
-        '429 Too Many Requests',
-        'overloaded with requests',
-        'quota exceeded',
     ];
 
     private const ANTIGRAVITY_LIMITS = [
         'quota exceeded',
         'resource exhausted',
-        'rate limit',
-        '429 Too Many Requests',
-        'daily limit',
+        'daily limit reached',
         'token limit exceeded',
     ];
+
+    // A limit message counts only while it is on the bottom of the screen, not scrolled into history.
+    private const LIMIT_SCAN_LINES = 15;
 
     private const WORKING = '/Thinking…|Generating…|Running command|Executing tool|Searching|[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏]/u';
 
@@ -46,12 +43,14 @@ class AgentSessionManager
      * Deploys a session and its group chat. A Claude session starts already connected to that
      * group's MCP server and activity hooks, so it shows up on the board and takes prompts from it.
      */
-    public function start(string $title, string $agent, ?string $model, string $workdir, bool $useOpenRouter, string $ownerEmail = ''): AgentSession
+    public function start(string $title, string $agent, ?string $model, string $workdir, bool $useOpenRouter, string $ownerEmail = '', ?bool $fallbackEnabled = null): AgentSession
     {
         $ownerEmail = strtolower($ownerEmail ?: 'bryankunhahaha@gmail.com');
         $defaults = Setting::read('defaults');
         $name = 'Agent_'.Str::lower(Str::random(8));
         $useOpenRouter = $useOpenRouter || $agent === 'openrouter';
+        // A provider picked by hand stays that provider; only "auto" cascades unless asked otherwise.
+        $fallbackEnabled ??= $agent === 'auto' && (bool) $defaults['fallback_enabled'];
 
         [$agent, $model] = match (true) {
             $useOpenRouter => ['openrouter', $model ?: $defaults['openrouter_model']],
@@ -74,7 +73,7 @@ class AgentSessionManager
             'model' => $model,
             'workdir' => $workdir,
             'use_openrouter' => $useOpenRouter,
-            'fallback_enabled' => (bool) $defaults['fallback_enabled'],
+            'fallback_enabled' => $fallbackEnabled,
         ]);
 
         $room->update(['agent_session_id' => $session->id]);
@@ -115,18 +114,21 @@ class AgentSessionManager
 
     public function switchModel(AgentSession $session, string $model): void
     {
-        $session->model = $model;
         $lower = Str::lower($model);
+        $agent = match (true) {
+            str_contains($model, '/') => 'openrouter',
+            str_contains($lower, 'gemini') => 'antigravity',
+            str_contains($lower, 'claude') => 'claude',
+            default => $session->agent,
+        };
 
-        if (str_contains($model, '/')) {
-            $session->fill(['agent' => 'openrouter', 'use_openrouter' => true]);
-        } elseif (str_contains($lower, 'gemini')) {
-            $session->fill(['agent' => 'antigravity', 'use_openrouter' => false]);
-        } elseif (str_contains($lower, 'claude')) {
-            $session->fill(['agent' => 'claude', 'use_openrouter' => false]);
+        if ($agent !== $session->agent) {
+            $this->switchAgent($session, $agent, $model);
+
+            return;
         }
 
-        $session->save();
+        $session->update(['model' => $model]);
 
         if ($session->agent === 'claude') {
             [$cliModel, $effort] = $this->splitClaudeModel($model);
@@ -143,11 +145,40 @@ class AgentSessionManager
     public function toggleOpenRouter(AgentSession $session, bool $enabled): void
     {
         $defaults = Setting::read('defaults');
-        $isOpenRouterModel = str_contains($session->model, '/');
+        $isOpenRouterModel = str_contains((string) $session->model, '/');
 
-        $session->update($enabled
-            ? ['use_openrouter' => true, 'agent' => 'openrouter', 'model' => $isOpenRouterModel ? $session->model : $defaults['openrouter_model']]
-            : ['use_openrouter' => false, 'agent' => 'claude', 'model' => $isOpenRouterModel ? $defaults['claude_model'] : $session->model]);
+        if ($enabled) {
+            $this->switchAgent($session, 'openrouter', $isOpenRouterModel ? $session->model : $defaults['openrouter_model']);
+        } else {
+            $this->switchAgent($session, 'claude', $isOpenRouterModel || ! str_contains((string) $session->model, 'claude') ? $defaults['claude_model'] : $session->model);
+        }
+    }
+
+    public function defaultModel(string $agent): string
+    {
+        return Setting::read('defaults')["{$agent}_model"];
+    }
+
+    /**
+     * Moves a session to another provider by hand. The choice is final: failover is turned off so
+     * the monitor never swaps the agent back, and a CLI agent is relaunched in its tmux session.
+     */
+    public function switchAgent(AgentSession $session, string $agent, string $model): void
+    {
+        $session->fill([
+            'agent' => $agent,
+            'model' => $model,
+            'use_openrouter' => $agent === 'openrouter',
+            'fallback_enabled' => false,
+        ]);
+
+        if ($agent === 'openrouter') {
+            $session->fill(['state' => 'idle', 'fallback_triggered' => false, 'fallback_stage' => 0])->save();
+
+            return;
+        }
+
+        $this->restart($session, resume: false);
     }
 
     /**
@@ -382,9 +413,11 @@ class AgentSessionManager
                 $session->remote_url = $match[0];
             }
 
-            if ($session->agent === 'claude' && $session->fallback_enabled && $session->fallback_stage === 0 && ($reason = $this->firstMatch(self::CLAUDE_LIMITS, $pane))) {
+            $screenBottom = implode("\n", array_slice(array_filter(explode("\n", $pane), fn (string $line) => trim($line) !== ''), -self::LIMIT_SCAN_LINES));
+
+            if ($session->agent === 'claude' && $session->fallback_enabled && $session->fallback_stage === 0 && ($reason = $this->firstMatch(self::CLAUDE_LIMITS, $screenBottom))) {
                 $this->triggerAntigravityFallback($session, $reason);
-            } elseif ($session->agent === 'antigravity' && $session->fallback_enabled && $session->fallback_stage <= 1 && $openRouterFallback && ($reason = $this->firstMatch(self::ANTIGRAVITY_LIMITS, $pane))) {
+            } elseif ($session->agent === 'antigravity' && $session->fallback_enabled && $session->fallback_stage <= 1 && $openRouterFallback && ($reason = $this->firstMatch(self::ANTIGRAVITY_LIMITS, $screenBottom))) {
                 $this->triggerOpenRouterFallback($session, $reason);
             }
 
