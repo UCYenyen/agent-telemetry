@@ -14,10 +14,11 @@ use Illuminate\Http\Response;
 
 class ConcordRoomController extends Controller
 {
-    public function index(): JsonResponse
+    public function index(Request $request): JsonResponse
     {
         return response()->json(
-            ConcordRoom::withCount(['participants', 'messages', 'invites', 'localTasks'])
+            ConcordRoom::visibleTo($request->session()->get('agent_host.user'))
+                ->withCount(['participants', 'messages', 'invites', 'localTasks'])
                 ->whereNotNull('agent_session_id')
                 ->latest('updated_at')
                 ->get()
@@ -47,6 +48,9 @@ class ConcordRoomController extends Controller
 
     public function show(Request $request, ConcordRoom $concordRoom): JsonResponse
     {
+        [$permission] = $this->resolveUserRoomPermission($request, $concordRoom);
+        abort_if($permission === 'forbidden', 403, 'You have not been invited to this group chat.');
+
         return response()->json($this->formatRoom($concordRoom, $request));
     }
 
@@ -155,6 +159,9 @@ class ConcordRoomController extends Controller
             );
         }
 
+        // Only admins get here, and they share these links.
+        array_walk($createdInvites, fn (ConcordRoomInvite $invite) => $invite->makeVisible('invite_token'));
+
         return response()->json([
             'invite' => $createdInvites[0] ?? null,
             'invites' => $createdInvites,
@@ -174,7 +181,7 @@ class ConcordRoomController extends Controller
         $normalizedRole = in_array($data['role'], ['team_member', 'editor'], true) ? 'team_member' : 'no_role';
         $invite->update(['role' => $normalizedRole]);
 
-        return response()->json(['invite' => $invite->fresh()]);
+        return response()->json(['invite' => $invite->fresh()->makeVisible('invite_token')]);
     }
 
     public function destroyInvite(Request $request, ConcordRoom $concordRoom, ConcordRoomInvite $invite): Response
@@ -305,6 +312,7 @@ class ConcordRoomController extends Controller
         $data['sender_device'] = $connectedParticipant->device_name;
 
         $data['verified_email'] = $request->session()->get('agent_host.authenticated') ? ($sessionUser['email'] ?? null) : null;
+        $data['verified_admin'] = ($sessionUser['role'] ?? '') === 'admin';
 
         $updated = $hub->sendPrompt($concordRoom, $data);
 
@@ -337,7 +345,7 @@ class ConcordRoomController extends Controller
     protected function ensureAdmin(Request $request): void
     {
         $sessionUser = $request->session()->get('agent_host.user');
-        $role = is_array($sessionUser) ? ($sessionUser['role'] ?? 'admin') : 'admin';
+        $role = is_array($sessionUser) ? ($sessionUser['role'] ?? 'no_role') : 'no_role';
 
         abort_unless($role === 'admin', 403, 'Forbidden: Only Admin users can create or manage Group Chat projects and member roles.');
     }
@@ -348,48 +356,52 @@ class ConcordRoomController extends Controller
     protected function resolveUserRoomPermission(Request $request, ConcordRoom $room): array
     {
         $sessionUser = $request->session()->get('agent_host.user');
-        $globalRole = is_array($sessionUser) ? ($sessionUser['role'] ?? 'admin') : 'admin';
+        $globalRole = is_array($sessionUser) ? ($sessionUser['role'] ?? 'no_role') : 'no_role';
 
         if ($globalRole === 'admin') {
             return ['edit', 'admin', false];
         }
 
-        // If room access_mode is "Anyone with the link can edit" (link_edit), role check is bypassed
+        // Registered emails are unverified, so access follows the invite link this account opened.
+        $userId = (int) ($sessionUser['id'] ?? 0);
+        $invite = $userId > 0 ? $room->invites()->where('user_id', $userId)->first() : null;
+
+        if (! $invite) {
+            return ['forbidden', 'no_role', false];
+        }
+
         if ($room->access_mode === 'link_edit') {
             return ['edit', 'team_member', true];
         }
 
-        $email = strtolower(trim((string) ($sessionUser['email'] ?? '')));
-        $username = strtolower(trim((string) ($sessionUser['username'] ?? $sessionUser['name'] ?? '')));
+        return in_array($invite->role, ['team_member', 'editor', 'admin'], true)
+            ? ['edit', 'team_member', false]
+            : ['view', 'no_role', false];
+    }
 
-        if ($email !== '' && strtolower((string) $room->owner_email) === $email) {
-            return ['edit', 'admin', false];
+    /**
+     * The links that let someone act in the room. Only viewers who may edit it get them.
+     */
+    public static function credentials(ConcordRoom $room, string $permission, string $baseUrl): array
+    {
+        if ($permission !== 'edit') {
+            return [];
         }
 
-        $invite = $room->invites()
-            ->where(function ($q) use ($email, $username) {
-                if ($email !== '') {
-                    $q->orWhereRaw('LOWER(email) = ?', [$email]);
-                }
-                if ($username !== '') {
-                    $q->orWhereRaw('LOWER(email) = ?', [$username])
-                        ->orWhereRaw('LOWER(name) = ?', [$username]);
-                }
-            })
-            ->first();
-
-        if ($invite && in_array($invite->role, ['team_member', 'editor', 'admin'], true)) {
-            return ['edit', 'team_member', false];
-        }
-
-        return ['view', 'no_role', false];
+        return [
+            'share_token' => $room->share_token,
+            'mcp_token' => $room->mcp_token,
+            'share_url' => $baseUrl.'/?room='.$room->share_token,
+            'mcp_endpoint' => $baseUrl.'/api/concord/mcp/'.$room->mcp_token,
+            'connect_command' => 'curl -fsSL '.$baseUrl.'/connect/'.$room->mcp_token.' | bash',
+        ];
     }
 
     private function formatRoom(ConcordRoom $room, Request $request): array
     {
         [$permission, $projectRole, $bypassedByLink] = $this->resolveUserRoomPermission($request, $room);
         $sessionUser = $request->session()->get('agent_host.user');
-        $globalRole = is_array($sessionUser) ? ($sessionUser['role'] ?? 'admin') : 'admin';
+        $globalRole = is_array($sessionUser) ? ($sessionUser['role'] ?? 'no_role') : 'no_role';
 
         $room->load([
             'participants' => fn ($q) => $q->orderBy('created_at'),
@@ -403,8 +415,13 @@ class ConcordRoomController extends Controller
             ? User::query()->orderBy('id')->get(['id', 'name', 'username', 'email', 'phone', 'role'])->toArray()
             : [];
 
+        if ($globalRole === 'admin') {
+            $room->invites->each->makeVisible('invite_token');
+        }
+
         return [
             ...$room->toArray(),
+            ...self::credentials($room, $permission, $baseUrl),
             'permission' => $permission,
             'project_role' => $projectRole,
             'global_role' => $globalRole,
@@ -412,9 +429,6 @@ class ConcordRoomController extends Controller
             'role_bypassed_by_link' => $bypassedByLink,
             'roles_catalog' => ConcordHubService::rolesCatalog(),
             'platform_users' => $platformUsers,
-            'share_url' => $baseUrl.'/?room='.$room->share_token,
-            'mcp_endpoint' => $baseUrl.'/api/concord/mcp/'.$room->mcp_token,
-            'connect_command' => 'curl -fsSL '.$baseUrl.'/connect/'.$room->share_token.' | bash',
             'local_tasks' => $room->localTasks->values(),
         ];
     }

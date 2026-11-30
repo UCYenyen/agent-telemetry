@@ -13,6 +13,10 @@ use Illuminate\View\View;
 
 class LoginController extends Controller
 {
+    private const RESERVED_EMAILS = ['bryankunhahaha@gmail.com'];
+
+    private const RESERVED_USERNAMES = ['ucyenyen', 'admin'];
+
     public function create(Request $request): View|RedirectResponse
     {
         if ($request->session()->get('agent_host.authenticated') === true) {
@@ -43,21 +47,24 @@ class LoginController extends Controller
         }
 
         $username = strtolower($rawUsername);
-        if (User::query()->whereRaw('LOWER(username) = ?', [$username])->exists()) {
-            $username = $username.'_'.random_int(100, 999);
+        $email = strtolower(trim($validated['email']));
+
+        // Emails are not verified, so the owner's identities cannot be claimed by signing up with them.
+        if (in_array($email, self::RESERVED_EMAILS, true)) {
+            return back()->withInput($request->except('password'))->withErrors(['email' => 'This email cannot be registered.']);
         }
 
-        $email = strtolower(trim($validated['email']));
-        $defaultRole = in_array($email, ['bryankunhahaha@gmail.com'], true) || in_array($username, ['ucyenyen'], true)
-            ? 'admin'
-            : 'no_role';
+        if (in_array($username, self::RESERVED_USERNAMES, true) || User::query()->whereRaw('LOWER(username) = ?', [$username])->exists()) {
+            $username = $username.'_'.random_int(100, 999);
+        }
 
         $user = User::query()->create([
             'name' => trim($validated['name']),
             'username' => $username,
             'email' => $email,
             'phone' => trim($validated['phone']),
-            'role' => $defaultRole,
+            // Signing up never grants admin; the owner signs in with the server password.
+            'role' => 'no_role',
             'password' => Hash::make($validated['password']),
         ]);
 
@@ -80,7 +87,6 @@ class LoginController extends Controller
             $user = User::query()
                 ->whereRaw('LOWER(email) = ?', [$login])
                 ->orWhereRaw('LOWER(username) = ?', [$login])
-                ->orWhereRaw('LOWER(name) = ?', [$login])
                 ->first();
 
             if ($user && Hash::check($password, $user->password)) {

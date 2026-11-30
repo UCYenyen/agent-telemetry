@@ -22,6 +22,7 @@ class AgentSession extends Model
         'remote_url',
         'state',
         'fallback_enabled',
+        'claude_session_id',
         'fallback_triggered',
         'fallback_stage',
         'last_prompt',

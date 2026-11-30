@@ -297,6 +297,7 @@ class ConcordHubService
         $fromAgent = (bool) ($data['from_agent'] ?? false);
         $senderParticipantId = $data['participant_id'] ?? null;
         $verifiedEmail = $fromAgent ? '' : strtolower(trim((string) ($data['verified_email'] ?? '')));
+        $isVerifiedAdmin = ! $fromAgent && (bool) ($data['verified_admin'] ?? false);
 
         $room->messages()->create([
             'participant_id' => $fromAgent ? $senderParticipantId : null,
@@ -319,7 +320,11 @@ class ConcordHubService
             ->get();
 
         foreach ($recipients as $agent) {
-            $isOwner = $verifiedEmail !== '' && strtolower((string) $agent->account_email) === $verifiedEmail;
+            // A VPS session types straight into a shell on the host, so only an admin counts as its owner:
+            // registered emails are not verified.
+            $isOwner = $verifiedEmail !== ''
+                && strtolower((string) $agent->account_email) === $verifiedEmail
+                && ($isVerifiedAdmin || ! $agent->agent_session_id);
             $runnable = $isOwner || $agent->accepts_team_tasks;
 
             $task = $room->localTasks()->create([
@@ -339,6 +344,11 @@ class ConcordHubService
                 if ($this->claimTasks($agent)->isNotEmpty()) {
                     $agent->recordActivity('prompt', "Prompt from {$senderName} via Concord", $text);
                     app(AgentSessionManager::class)->prompt($session, $text);
+
+                    // Antigravity has no hook to report back, so its task ends once the prompt is typed.
+                    if ($session->agent === 'antigravity' && ! $session->use_openrouter) {
+                        $this->finishRunningPrompts($room, $agent, 'Sent to the Antigravity session. Its reply is in the session console.');
+                    }
                 }
             }
         }
@@ -612,7 +622,7 @@ curl -s -X POST "\${HUB_URL}/api/concord/mcp/\${MCP_TOKEN}" \\
   -H "Content-Type: application/json" \\
   -d "{\\"jsonrpc\\":\\"2.0\\",\\"id\\":1,\\"method\\":\\"initialize\\",\\"params\\":{\\"user_email\\":\\"\${USER_EMAIL}\\",\\"user_name\\":\\"\${USER_NAME}\\",\\"device_name\\":\\"\${DEVICE_NAME}\\",\\"provider\\":\\"\${AGENT_CLI}\\",\\"model\\":\\"\${MODEL_ID}\\"}}" >/dev/null || true
 
-REG_JSON=\$(curl -s -X POST "\${HUB_URL}/api/concord/shared/\${SHARE_TOKEN}/register-device" \\
+REG_JSON=\$(curl -s -X POST "\${HUB_URL}/api/concord/shared/\${MCP_TOKEN}/register-device" \\
   -H "Content-Type: application/json" \\
   -d "{\\"participant_id\\":\\"\${PARTICIPANT_ID}\\",\\"user_name\\":\\"\${USER_NAME}\\",\\"account_email\\":\\"\${USER_EMAIL}\\",\\"device_name\\":\\"\${DEVICE_NAME}\\",\\"provider\\":\\"\${AGENT_CLI}\\",\\"model\\":\\"\${MODEL_ID}\\"}")
 

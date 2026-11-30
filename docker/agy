@@ -1,6 +1,7 @@
 #!/bin/sh
 # Antigravity CLI is a snap on the host and cannot run inside the container.
-# Run it in the host's namespaces instead (requires pid: host + privileged).
+# Run it in the host's namespaces instead (requires pid: host + privileged),
+# starting in AGENT_WORKDIR on the host when it exists.
 exec nsenter -t 1 -m -u -i -n -p -- \
-    /usr/bin/env HOME=/root PATH=/snap/bin:/usr/local/bin:/usr/bin:/bin \
-    /snap/bin/agy "$@"
+    /usr/bin/env HOME=/root PATH=/snap/bin:/usr/local/bin:/usr/bin:/bin AGENT_WORKDIR="${AGENT_WORKDIR:-/root}" \
+    /bin/sh -c 'cd "$AGENT_WORKDIR" 2>/dev/null || cd /root; exec /snap/bin/agy "$@"' agy "$@"

@@ -86,4 +86,17 @@ class LoginTest extends TestCase
         ])->assertRedirect('/');
         $this->assertTrue(session('agent_host.authenticated'));
     }
+
+    public function test_signing_up_never_grants_admin_or_claims_the_owner(): void
+    {
+        $this->from('/register')->post('/register', ['name' => 'X', 'email' => 'bryankunhahaha@gmail.com', 'phone' => '1', 'password' => 'secret1'])
+            ->assertSessionHasErrors('email');
+        $this->assertDatabaseMissing('users', ['email' => 'bryankunhahaha@gmail.com']);
+
+        $this->post('/register', ['name' => 'X', 'username' => 'ucyenyen', 'email' => 'x@y.dev', 'phone' => '1', 'password' => 'secret1'])->assertRedirect('/');
+
+        $this->assertDatabaseHas('users', ['email' => 'x@y.dev', 'role' => 'no_role']);
+        $this->assertDatabaseMissing('users', ['username' => 'ucyenyen']);
+        $this->postJson('/api/sessions', ['title' => 'x', 'agent' => 'claude', 'workdir' => '/tmp'])->assertForbidden();
+    }
 }

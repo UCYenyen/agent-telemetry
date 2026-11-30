@@ -90,7 +90,7 @@ class AgentSessionTest extends TestCase
 
             return Process::result(exitCode: ($process->command[1] ?? null) === 'has-session' && ! $alive ? 1 : 0);
         });
-        $session = AgentSession::create(['name' => 'Agent_restart', 'title' => 'R', 'agent' => 'claude', 'model' => 'claude-sonnet-5-5-medium', 'workdir' => '/srv/app', 'state' => 'working', 'fallback_stage' => 1, 'fallback_triggered' => true]);
+        $session = AgentSession::create(['name' => 'Agent_restart', 'title' => 'R', 'agent' => 'claude', 'model' => 'claude-sonnet-5-5-medium', 'workdir' => '/srv/app', 'claude_session_id' => '11111111-2222-4333-8444-555555555555', 'state' => 'working', 'fallback_stage' => 1, 'fallback_triggered' => true]);
         $session->messages()->create(['role' => 'user', 'content' => 'keep me']);
 
         $this->postJson("/api/sessions/{$session->id}/restart")
@@ -101,7 +101,11 @@ class AgentSessionTest extends TestCase
 
         Process::assertRan(fn ($process) => $process->command === ['tmux', 'kill-session', '-t', 'Agent_restart']);
         Process::assertRan(fn ($process) => in_array('new-session', $process->command, true) && in_array('/root', $process->command, true));
-        Process::assertRan(fn ($process) => in_array('-l', $process->command, true) && str_contains(end($process->command), 'agent-claude.sh --continue '));
+        Process::assertRan(fn ($process) => in_array('-l', $process->command, true) && str_contains(end($process->command), "AGENT_WORKDIR='/srv/app' AGENT_SESSION_ID='11111111-2222-4333-8444-555555555555' AGENT_RESUME=1 /home/ubuntu/applications/agent-claude.sh "));
+
+        // A fresh restart starts a new conversation instead of reopening this one
+        $this->postJson("/api/sessions/{$session->id}/restart", ['resume' => false])->assertOk();
+        $this->assertNotSame('11111111-2222-4333-8444-555555555555', $session->fresh()->claude_session_id);
         $this->assertSame(1, $session->messages()->count());
     }
 

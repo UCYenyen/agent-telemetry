@@ -27,14 +27,6 @@ export default function ConcordSurface({ initialFullscreen = false, onOpenConsol
 
     const [requiresEmailGate, setRequiresEmailGate] = useState(false);
     const [gateInfo, setGateInfo] = useState(null);
-    const [visitorEmail, setVisitorEmail] = useState(() => {
-        try {
-            return localStorage.getItem('concord_visitor_email') || '';
-        } catch {
-            return '';
-        }
-    });
-    const [emailInput, setEmailInput] = useState(visitorEmail);
 
     useEffect(() => {
         // Fall back to the newest group when nothing is picked or the picked one was deleted.
@@ -57,8 +49,7 @@ export default function ConcordSurface({ initialFullscreen = false, onOpenConsol
     const fetchRoom = useCallback(async () => {
         try {
             if (sharedToken) {
-                const emailParam = visitorEmail ? `?email=${encodeURIComponent(visitorEmail)}` : '';
-                const data = await api.get(`/api/concord/shared/${sharedToken}${emailParam}`);
+                const data = await api.get(`/api/concord/shared/${sharedToken}`);
                 setRoomDetail(data);
                 setRequiresEmailGate(false);
                 return;
@@ -70,12 +61,12 @@ export default function ConcordSurface({ initialFullscreen = false, onOpenConsol
             setRoomDetail(data);
             setRequiresEmailGate(false);
         } catch (err) {
-            if (err.status === 403 && err.data?.requires_email) {
+            if (err.status === 403 && (err.data?.requires_invite || err.data?.requires_email)) {
                 setRequiresEmailGate(true);
                 setGateInfo(err.data);
             }
         }
-    }, [sharedToken, visitorEmail, selectedRoomId, rooms]);
+    }, [sharedToken, selectedRoomId, rooms]);
 
     useEffect(() => {
         fetchRoom();
@@ -87,7 +78,7 @@ export default function ConcordSurface({ initialFullscreen = false, onOpenConsol
         const list = roomDetail?.participants || [];
         if (list.length === 0) return [];
 
-        const userEmail = String(currentUser?.email || visitorEmail || roomDetail?.viewer_email || '').trim().toLowerCase();
+        const userEmail = String(currentUser?.email || roomDetail?.viewer_email || '').trim().toLowerCase();
         const userName = String(currentUser?.name || currentUser?.username || '').trim().toLowerCase();
 
         return list.filter((p) => {
@@ -98,7 +89,7 @@ export default function ConcordSurface({ initialFullscreen = false, onOpenConsol
             if (userName && pName && pName === userName) return true;
             return false;
         });
-    }, [roomDetail?.participants, roomDetail?.viewer_email, currentUser, visitorEmail, localParticipantId]);
+    }, [roomDetail?.participants, roomDetail?.viewer_email, currentUser, localParticipantId]);
 
     const hasConnectedMcp = myParticipants.length > 0;
 
@@ -114,7 +105,7 @@ export default function ConcordSurface({ initialFullscreen = false, onOpenConsol
             const token = sharedToken || roomDetail.share_token;
             const updated = await api.post(`/api/concord/shared/${token}/messages`, {
                 ...payload,
-                sender_email: payload.sender_email || visitorEmail || currentUser?.email || undefined,
+                sender_email: payload.sender_email || currentUser?.email || undefined,
             });
             setRoomDetail(updated);
             toast('Sent');
@@ -189,18 +180,6 @@ export default function ConcordSurface({ initialFullscreen = false, onOpenConsol
         }
     };
 
-    const handleEmailGateSubmit = (event) => {
-        event.preventDefault();
-        if (!emailInput.trim()) return;
-        const normalized = emailInput.trim().toLowerCase();
-        try {
-            localStorage.setItem('concord_visitor_email', normalized);
-        } catch {
-            // ignore storage errors
-        }
-        setVisitorEmail(normalized);
-    };
-
     const copyText = async (text, label) => {
         try {
             await navigator.clipboard.writeText(text);
@@ -213,24 +192,13 @@ export default function ConcordSurface({ initialFullscreen = false, onOpenConsol
     if (requiresEmailGate) {
         return (
             <div className="concord-gate-screen">
-                <form className="concord-gate-card" onSubmit={handleEmailGateSubmit}>
-                    <h2>{gateInfo?.title || 'Concord Shared Memory Room'}</h2>
-                    <p>{gateInfo?.message || 'Enter the email address that was invited by Admin to join this project.'}</p>
-                    <label htmlFor="concord-gate-email">Invited email</label>
-                    <input
-                        id="concord-gate-email"
-                        type="email"
-                        className="input"
-                        autoComplete="email"
-                        placeholder="you@example.com"
-                        value={emailInput}
-                        onChange={(e) => setEmailInput(e.target.value)}
-                        required
-                    />
-                    <button type="submit" className="btn btn-emerald" style={{ marginTop: '0.75rem', width: '100%' }}>
-                        Join group chat
-                    </button>
-                </form>
+                <div className="concord-gate-card">
+                    <h2>{gateInfo?.title || 'Concord group chat'}</h2>
+                    <p>{gateInfo?.message || 'This group chat is invite-only. Open the personal invite link you were sent.'}</p>
+                    <a href="/login" className="btn btn-emerald" style={{ marginTop: '0.75rem', width: '100%' }}>
+                        Sign in
+                    </a>
+                </div>
             </div>
         );
     }
@@ -388,7 +356,6 @@ export default function ConcordSurface({ initialFullscreen = false, onOpenConsol
                 open={connectModalOpen}
                 room={roomDetail}
                 currentUser={currentUser}
-                visitorEmail={visitorEmail}
                 myParticipants={myParticipants}
                 onClose={() => setConnectModalOpen(false)}
             />

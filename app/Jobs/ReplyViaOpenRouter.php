@@ -4,6 +4,7 @@ namespace App\Jobs;
 
 use App\Models\AgentSession;
 use App\Models\SessionMessage;
+use App\Services\ConcordHubService;
 use App\Services\OpenRouter;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -41,6 +42,21 @@ class ReplyViaOpenRouter implements ShouldQueue
 
         $this->session->update(['model' => $usedModel, 'state' => 'idle']);
         $this->session->messages()->create(['role' => 'assistant', 'content' => $reply, 'model' => "openrouter // {$usedModel}"]);
+        $this->finishGroupTasks($reply);
+    }
+
+    /**
+     * A prompt from the session's group chat stays "running" until a reply arrives; a Claude
+     * session reports it from its Stop hook, an OpenRouter one from here.
+     */
+    private function finishGroupTasks(string $reply): void
+    {
+        $room = $this->session->room;
+        $agent = $room?->participants()->where('agent_session_id', $this->session->id)->first();
+
+        if ($agent) {
+            app(ConcordHubService::class)->finishRunningPrompts($room, $agent, $reply);
+        }
     }
 
     /**
@@ -66,5 +82,6 @@ class ReplyViaOpenRouter implements ShouldQueue
     public function failed(): void
     {
         $this->session->update(['state' => 'idle']);
+        $this->finishGroupTasks('The OpenRouter request failed.');
     }
 }

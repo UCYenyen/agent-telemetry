@@ -1,140 +1,263 @@
-# Graph Report - agent-telemetry  (2026-10-28)
+# Graph Report - agent-telemetry  (2026-11-30)
 
 ## Corpus Check
-- 156 files · ~31,657 words
+- 198 files · ~58,474 words
 - Verdict: corpus is large enough that graph structure adds value.
-- Unclassified: 16 file(s) not represented in the graph (top: .css 7, (none) 6, .example 1)
+- Unclassified: 19 file(s) not represented in the graph (top: (none) 8, .css 8, .example 1)
 
 ## Summary
-- 547 nodes · 1122 edges · 65 communities (13 shown, 52 thin omitted)
-- Extraction: 96% EXTRACTED · 4% INFERRED · 0% AMBIGUOUS · INFERRED: 44 edges (avg confidence: 0.85)
+- 1021 nodes · 2204 edges · 110 communities (33 shown, 77 thin omitted)
+- Extraction: 95% EXTRACTED · 5% INFERRED · 0% AMBIGUOUS · INFERRED: 111 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `8f274339`
+- Built from commit: `97084ac4`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
 ## Community Hubs (Navigation)
 - AgentSession
+- ConcordRoom
+- Illuminate\Http\JsonResponse
+- ConcordSharedController.php
+- PromptImageTest.php
+- Illuminate\Http\Request
 - Frontend Design Skill
 - AGENTS.md
 - CLAUDE.md
 - GEMINI.md
+- AgentSessionTest.php
+- Illuminate\Database\Schema\Blueprint
 - Agent Host
 - useApp
-- AgentSession
+- web.php
 - Fallback
 - CouncilRoom
 - composer.json
-- Illuminate\Database\Schema\Blueprint
+- Illuminate\Database\Migrations\Migration
 - CouncilTest.php
 - CouncilStream.jsx
-- CouncilService.php
+- LoginController.php
+- Illuminate\Database\Eloquent\Model
 - package.json
+- with
+- TestCase
 - AppServiceProvider
+- app
 - 4c4c2d8e5dc07c9240ce992614041412.php
+- monitor
+- queue
+- queue-council
+- ConcordHubTest
+- LoginTest
+- concord-channel.mjs
+- Illuminate\Support\Facades\Schema
+- RequireAdmin.php
+- bootstrap/app.php
+- x-app
+- deploy.yml
+- AgentSessionTest
+- 2026_10_31_000011_link_concord_rooms_to_agent_sessions.php
+- services
+- deploy
+- env
+- MonitorAgentsTest
+- build-and-push
+- steps
+- 0001_01_01_000002_create_jobs_table.php
+- 2026_10_28_000003_create_agent_sessions_table.php
+- 2026_10_28_000005_create_council_rooms_table.php
+- 2026_10_30_000008_add_roles_to_users_and_concord_tables.php
+- 2026_10_31_000009_add_prompt_and_activity_to_concord_participants.php
+- 2026_10_31_000010_add_delivery_to_concord_local_tasks.php
+- 2026_10_31_000012_add_accepts_team_tasks_to_concord_participants.php
+- 2026_11_11_000001_add_workdir_to_agent_sessions.php
+- 2026_11_11_000002_add_attachments_to_session_messages.php
+- Illuminate\Foundation\Testing\RefreshDatabase
+- agent-claude.sh
+- deploy.sh
+- on
 
 ## God Nodes (most connected - your core abstractions)
-1. `useApp()` - 37 edges
-2. `AgentSession` - 30 edges
-3. `AgentSessionManager` - 26 edges
-4. `CouncilRoom` - 19 edges
-5. `react` - 18 edges
-6. `Setting` - 17 edges
-7. `CouncilService` - 17 edges
-8. `Fallback` - 16 edges
-9. `OpenRouter` - 16 edges
-10. `api` - 14 edges
+1. `ConcordRoom` - 55 edges
+2. `useApp()` - 47 edges
+3. `AgentSession` - 41 edges
+4. `AgentSessionManager` - 35 edges
+5. `react` - 27 edges
+6. `ConcordHubService` - 25 edges
+7. `ConcordMcpServer` - 23 edges
+8. `ConcordSharedController` - 21 edges
+9. `ConcordParticipant` - 21 edges
+10. `ConcordRoomController` - 19 edges
 
 ## Surprising Connections (you probably didn't know these)
+- `AdvisorController` --inherits--> `Controller`  [EXTRACTED]
+  app/Http/Controllers/AdvisorController.php → app/Http/Controllers/Controller.php
+- `AgentSessionController` --inherits--> `Controller`  [EXTRACTED]
+  app/Http/Controllers/AgentSessionController.php → app/Http/Controllers/Controller.php
 - `AgentSessionController` --references--> `AgentSessionManager`  [EXTRACTED]
   app/Http/Controllers/AgentSessionController.php → app/Services/AgentSessionManager.php
-- `CouncilRoomController` --inherits--> `Controller`  [EXTRACTED]
-  app/Http/Controllers/CouncilRoomController.php → app/Http/Controllers/Controller.php
-- `RunCouncilDeliberation` --references--> `CouncilRoom`  [EXTRACTED]
-  app/Jobs/RunCouncilDeliberation.php → app/Models/CouncilRoom.php
-- `{closure#9}()` --references--> `Advisor`  [EXTRACTED]
-  app/Services/CouncilService.php → app/Models/Advisor.php
-- `{closure#1}()` --references--> `AgentSession`  [EXTRACTED]
-  app/Services/AgentSessionManager.php → app/Models/AgentSession.php
+- `ConcordRoomController` --inherits--> `Controller`  [EXTRACTED]
+  app/Http/Controllers/ConcordRoomController.php → app/Http/Controllers/Controller.php
+- `{closure#1}()` --references--> `ConcordRoomInvite`  [EXTRACTED]
+  app/Http/Controllers/ConcordRoomController.php → app/Models/ConcordRoomInvite.php
 
 ## Import Cycles
 - None detected.
 
-## Communities (65 total, 52 thin omitted)
+## Communities (110 total, 77 thin omitted)
 
 ### Community 0 - "AgentSession"
-Cohesion: 0.09
-Nodes (7): MonitorAgents, ReplyViaOpenRouter, RunCouncilDeliberation, AgentSession, AgentSessionManager, {closure#1}(), Tmux
+Cohesion: 0.07
+Nodes (9): HashPassword, MonitorAgents, {closure#1}(), SessionMessageController, AgentSession, AgentSessionManager, {closure#1}(), {closure#3}() (+1 more)
+
+### Community 1 - "ConcordRoom"
+Cohesion: 0.06
+Nodes (10): ConcordRoomController, ConcordParticipant, {closure#1}(), {closure#2}(), ConcordRoom, ConcordHubService, {closure#1}(), {closure#6}() (+2 more)
+
+### Community 2 - "Illuminate\Http\JsonResponse"
+Cohesion: 0.12
+Nodes (4): AdvisorController, AgentSessionController, CouncilRoomController, Setting
+
+### Community 3 - "ConcordSharedController.php"
+Cohesion: 0.12
+Nodes (3): {closure#1}(), ConcordRoomInvite, User
 
 ### Community 6 - "Frontend Design Skill"
 Cohesion: 0.50
 Nodes (3): Design Thinking, Frontend Aesthetics Guidelines, Frontend Design Skill
+
+### Community 10 - "AgentSessionTest.php"
+Cohesion: 0.15
+Nodes (5): {closure#2}(), {closure#4}(), {closure#5}(), {closure#8}(), {closure#2}()
+
+### Community 11 - "Illuminate\Database\Schema\Blueprint"
+Cohesion: 0.20
+Nodes (9): {closure#1}(), {closure#2}(), {closure#3}(), {closure#4}(), {closure#5}(), {closure#1}(), {closure#2}(), {closure#3}() (+1 more)
 
 ### Community 12 - "Agent Host"
 Cohesion: 0.29
 Nodes (6): Agent Host, Layout, Run (development), Run (production), Setup, Tests
 
 ### Community 13 - "useApp"
-Cohesion: 0.07
-Nodes (57): react, react-dom, App(), AgentBadge(), ChatComposer(), Modal(), ModelSelect(), OpenRouterToggle() (+49 more)
+Cohesion: 0.06
+Nodes (78): react, App(), AgentBadge(), ChatComposer(), Modal(), ModelSelect(), OpenRouterToggle(), PanelHeader() (+70 more)
 
-### Community 14 - "AgentSession"
-Cohesion: 0.08
-Nodes (14): AdvisorController, AgentSessionController, Controller, CouncilSettingsController, DashboardController, FallbackController, OpenRouterModelController, SessionMessageController (+6 more)
+### Community 14 - "web.php"
+Cohesion: 0.13
+Nodes (6): Controller, CouncilSettingsController, FallbackController, OpenRouterModelController, SettingsController, StateController
 
 ### Community 15 - "Fallback"
-Cohesion: 0.13
-Nodes (6): {closure#1}(), Fallback, LlmCascade, {closure#1}(), {closure#2}(), OpenRouter
+Cohesion: 0.09
+Nodes (9): {closure#1}(), Advisor, Fallback, {closure#9}(), LlmCascade, {closure#1}(), {closure#2}(), OpenRouter (+1 more)
 
 ### Community 16 - "CouncilRoom"
-Cohesion: 0.11
-Nodes (5): CouncilRoomController, CouncilMessage, CouncilRoom, SessionMessage, CouncilService
+Cohesion: 0.09
+Nodes (5): {closure#1}(), ReplyViaOpenRouter, RunCouncilDeliberation, CouncilRoom, CouncilService
 
 ### Community 17 - "composer.json"
 Cohesion: 0.04
 Nodes (45): pestphp/pest-plugin, php-http/discovery, autoload, autoload-dev, psr-4, psr-4, config, allow-plugins (+37 more)
 
-### Community 18 - "Illuminate\Database\Schema\Blueprint"
-Cohesion: 0.11
-Nodes (9): {closure#1}(), {closure#2}(), {closure#1}(), {closure#1}(), {closure#1}(), {closure#2}(), {closure#1}(), {closure#1}() (+1 more)
-
-### Community 19 - "CouncilTest.php"
-Cohesion: 0.08
-Nodes (7): AgentSessionTest, {closure#2}(), CouncilTest, FallbackChainTest, {closure#2}(), MonitorAgentsTest, TestCase
-
 ### Community 20 - "CouncilStream.jsx"
 Cohesion: 0.11
 Nodes (21): EmptyState(), WorkingIndicator(), ChatMessage(), ChatPane(), CouncilEmptyState(), PROMPTS, CouncilStream(), DIVIDERS (+13 more)
 
-### Community 22 - "CouncilService.php"
-Cohesion: 0.08
-Nodes (3): Advisor, {closure#9}(), DatabaseSeeder
+### Community 22 - "Illuminate\Database\Eloquent\Model"
+Cohesion: 0.06
+Nodes (6): ConcordLocalTask, ConcordMessage, {closure#1}(), CouncilMessage, SessionMessage, {closure#9}()
 
 ### Community 23 - "package.json"
-Cohesion: 0.09
-Nodes (21): dependencies, react, react-dom, devDependencies, concurrently, laravel-vite-plugin, vite, @vitejs/plugin-react (+13 more)
+Cohesion: 0.11
+Nodes (22): dependencies, react@^19.3.1, react-dom@^19.3.1, devDependencies, concurrently@^10.0.3, laravel-vite-plugin@^3.1, vite@^8.0.0, @vitejs/plugin-react@^6.1.2 (+14 more)
+
+### Community 24 - "with"
+Cohesion: 0.17
+Nodes (12): with, cache-from, cache-to, context, coverage, extensions, password, php-version (+4 more)
+
+### Community 28 - "app"
+Cohesion: 0.18
+Nodes (11): command, container_name, env_file, image, networks, pid, ports, privileged (+3 more)
+
+### Community 36 - "monitor"
+Cohesion: 0.18
+Nodes (11): command, container_name, depends_on, env_file, image, networks, pid, privileged (+3 more)
+
+### Community 37 - "queue"
+Cohesion: 0.18
+Nodes (11): command, container_name, depends_on, env_file, image, networks, pid, privileged (+3 more)
+
+### Community 39 - "queue-council"
+Cohesion: 0.18
+Nodes (11): command, container_name, depends_on, env_file, image, networks, pid, privileged (+3 more)
+
+### Community 81 - "concord-channel.mjs"
+Cohesion: 0.33
+Nodes (6): channelEnabled(), log(), parentCommandLine(), poll(), send(), startPolling()
+
+### Community 84 - "bootstrap/app.php"
+Cohesion: 0.32
+Nodes (3): {closure#1}(), {closure#2}(), {closure#3}()
+
+### Community 85 - "x-app"
+Cohesion: 0.25
+Nodes (8): x-app, env_file, image, networks, pid, privileged, restart, volumes
+
+### Community 86 - "deploy.yml"
+Cohesion: 0.25
+Nodes (7): concurrency, cancel-in-progress, group, env, IMAGE_NAME, REGISTRY, name
+
+### Community 88 - "2026_10_31_000011_link_concord_rooms_to_agent_sessions.php"
+Cohesion: 0.29
+Nodes (4): {closure#1}(), {closure#2}(), {closure#3}(), {closure#4}()
+
+### Community 89 - "services"
+Cohesion: 0.29
+Nodes (6): external, networks, global_proxy, services, volumes, storage
+
+### Community 90 - "deploy"
+Cohesion: 0.29
+Nodes (7): permissions, needs, permissions, runs-on, deploy, contents, packages
+
+### Community 91 - "env"
+Cohesion: 0.29
+Nodes (7): BRANCH, TOKEN, VPS_HOST, VPS_PORT, VPS_SSH_KEY, VPS_USER, env
+
+### Community 93 - "build-and-push"
+Cohesion: 0.33
+Nodes (6): needs, runs-on, jobs, build-and-push, test, runs-on
+
+### Community 94 - "steps"
+Cohesion: 0.47
+Nodes (6): steps, steps, name, run, uses, steps
+
+### Community 105 - "agent-claude.sh"
+Cohesion: 0.50
+Nodes (3): HOME, PATH, agent-claude.sh script
+
+### Community 107 - "on"
+Cohesion: 0.50
+Nodes (4): on, push, workflow_dispatch, branches
 
 ## Knowledge Gaps
-- **2 isolated node(s):** `concurrently`, `@laravel/multiplex`
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 187 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **52 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **2 isolated node(s):** `HOME`, `PATH`
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 364 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **77 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `AgentSession` connect `AgentSession` to `CouncilRoom`, `CouncilTest.php`, `AgentSession`?**
-  _High betweenness centrality (0.032) - this node is a cross-community bridge._
-- **What connects `concurrently`, `@laravel/multiplex` to the rest of the system?**
+- **Why does `ConcordRoom` connect `ConcordRoom` to `Illuminate\Http\JsonResponse`, `ConcordSharedController.php`, `PromptImageTest.php`, `Illuminate\Http\Request`, `Fallback`, `ConcordHubTest`, `Illuminate\Database\Eloquent\Model`?**
+  _High betweenness centrality (0.061) - this node is a cross-community bridge._
+- **What connects `HOME`, `PATH` to the rest of the system?**
   _2 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `AgentSession` be split into smaller, more focused modules?**
-  _Cohesion score 0.09224489795918367 - nodes in this community are weakly interconnected._
-- **Why does `Setting` connect `AgentSession` to `AgentSession`, `Fallback`, `CouncilRoom`, `CouncilTest.php`, `CouncilService.php`?**
+  _Cohesion score 0.07365967365967366 - nodes in this community are weakly interconnected._
+- **Why does `AgentSession` connect `AgentSession` to `Illuminate\Http\JsonResponse`, `PromptImageTest.php`, `AgentSessionTest.php`, `Fallback`, `CouncilRoom`, `Illuminate\Database\Eloquent\Model`?**
+  _High betweenness centrality (0.038) - this node is a cross-community bridge._
+- **Should `ConcordRoom` be split into smaller, more focused modules?**
+  _Cohesion score 0.061782661782661785 - nodes in this community are weakly interconnected._
+- **Why does `Setting` connect `Illuminate\Http\JsonResponse` to `AgentSession`, `PromptImageTest.php`, `Illuminate\Foundation\Testing\RefreshDatabase`, `AgentSessionTest.php`, `web.php`, `Fallback`, `CouncilRoom`, `CouncilTest.php`, `Illuminate\Database\Eloquent\Model`?**
   _High betweenness centrality (0.028) - this node is a cross-community bridge._
-- **Should `useApp` be split into smaller, more focused modules?**
-  _Cohesion score 0.07366838487972509 - nodes in this community are weakly interconnected._
-- **Why does `react` connect `useApp` to `CouncilStream.jsx`, `package.json`?**
-  _High betweenness centrality (0.024) - this node is a cross-community bridge._
-- **Should `AgentSession` be split into smaller, more focused modules?**
-  _Cohesion score 0.07518796992481203 - nodes in this community are weakly interconnected._
+- **Should `Illuminate\Http\JsonResponse` be split into smaller, more focused modules?**
+  _Cohesion score 0.12169312169312169 - nodes in this community are weakly interconnected._

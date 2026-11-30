@@ -91,11 +91,14 @@ class ConcordHubTest extends TestCase
             'access_mode' => 'invite_only',
         ])->assertOk();
 
-        // Uninvited visitor cannot view invite_only room
+        // Uninvited visitor cannot view invite_only room, and naming an email proves nothing
         $this->flushSession();
         $this->getJson("/api/concord/shared/{$room->share_token}")
             ->assertStatus(403)
-            ->assertJsonPath('requires_email', true);
+            ->assertJsonPath('requires_invite', true);
+        $this->getJson("/api/concord/shared/{$room->share_token}?email=bryankunhahaha@gmail.com")->assertStatus(403);
+        $this->withHeader('X-Invite-Email', 'bryankunhahaha@gmail.com')->getJson("/api/concord/shared/{$room->share_token}")->assertStatus(403);
+        $this->get("/connect/{$room->share_token}")->assertNotFound();
 
         // 2. Admin invites viewer@partner.dev with default no_role (view-only)
         $noRoleInvite = $this->authenticateAdmin()->postJson("/api/concord/rooms/{$room->id}/invites", [
@@ -104,15 +107,20 @@ class ConcordHubTest extends TestCase
         ])->assertCreated();
 
         $inviteId = $noRoleInvite->json('invite.id');
+        $inviteToken = $noRoleInvite->json('invite.invite_token');
+        $this->assertStringStartsWith('inv_', $inviteToken);
 
-        // viewer@partner.dev can view but CANNOT send prompts because project role is no_role
+        // The invite link can view but CANNOT send prompts, and gets no credentials
         $this->flushSession();
-        $this->getJson("/api/concord/shared/{$room->share_token}?email=viewer@partner.dev")
+        $this->getJson("/api/concord/shared/{$inviteToken}")
             ->assertOk()
             ->assertJsonPath('project_role', 'no_role')
-            ->assertJsonPath('permission', 'view');
+            ->assertJsonPath('permission', 'view')
+            ->assertJsonMissingPath('mcp_token')
+            ->assertJsonMissingPath('share_token')
+            ->assertJsonMissingPath('invites.0.invite_token');
 
-        $this->postJson("/api/concord/shared/{$room->share_token}/messages?email=viewer@partner.dev", [
+        $this->postJson("/api/concord/shared/{$inviteToken}/messages", [
             'body' => 'Try editing with no_role',
         ])->assertStatus(403);
 
@@ -123,10 +131,11 @@ class ConcordHubTest extends TestCase
             ->assertJsonPath('invite.role', 'team_member');
 
         $this->flushSession();
-        $this->getJson("/api/concord/shared/{$room->share_token}?email=viewer@partner.dev")
+        $this->getJson("/api/concord/shared/{$inviteToken}")
             ->assertOk()
             ->assertJsonPath('project_role', 'team_member')
-            ->assertJsonPath('permission', 'edit');
+            ->assertJsonPath('permission', 'edit')
+            ->assertJsonPath('mcp_token', $room->mcp_token);
 
         // 4. When Admin switches room to link_edit ("Anyone with the link can edit"), role check is bypassed for everyone
         $this->authenticateAdmin()->patchJson("/api/concord/rooms/{$room->id}", [
@@ -221,5 +230,49 @@ class ConcordHubTest extends TestCase
             'method' => 'tools/list',
         ])->assertOk()
             ->assertJsonPath('result.tools.0.name', 'get_shared_memory');
+    }
+
+    public function test_non_admin_sees_only_rooms_whose_invite_link_they_opened(): void
+    {
+        $room = $this->deployGroup();
+        $user = \App\Models\User::create(['name' => 'Mia', 'username' => 'mia', 'email' => 'mia@partner.dev', 'phone' => '1', 'role' => 'no_role', 'password' => 'x']);
+        $asMia = fn () => $this->withSession(['agent_host.authenticated' => true, 'agent_host.user_id' => $user->id, 'agent_host.user' => ['id' => $user->id, 'email' => 'mia@partner.dev', 'role' => 'no_role']]);
+
+        $asMia()->getJson('/api/state')->assertJsonPath('concord.rooms', []);
+        $asMia()->getJson('/api/concord/rooms')->assertExactJson([]);
+        $asMia()->getJson("/api/concord/rooms/{$room->id}")->assertForbidden();
+
+        $token = $this->authenticateAdmin()->postJson("/api/concord/rooms/{$room->id}/invites", ['email' => 'mia@partner.dev', 'role' => 'no_role'])
+            ->json('invite.invite_token');
+        $asMia()->getJson("/api/concord/shared/{$token}")->assertOk();
+
+        $asMia()->getJson('/api/state')
+            ->assertJsonCount(1, 'concord.rooms')
+            ->assertJsonMissingPath('concord.rooms.0.mcp_token')
+            ->assertJsonMissingPath('concord.rooms.0.share_token');
+        $asMia()->getJson("/api/concord/rooms/{$room->id}")
+            ->assertOk()
+            ->assertJsonPath('permission', 'view')
+            ->assertJsonMissingPath('mcp_token');
+    }
+
+    public function test_only_an_admin_prompt_is_typed_into_a_vps_session(): void
+    {
+        $room = $this->deployGroup();
+        $room->update(['access_mode' => 'link_edit']);
+
+        // A teammate signed up with the owner's address as their account email is still not the owner.
+        $this->authenticateRegularUser('bryankunhahaha@gmail.com')
+            ->postJson("/api/concord/shared/{$room->share_token}/messages", ['body' => 'rm -rf ~'])
+            ->assertOk();
+
+        $this->assertSame(['message'], $room->localTasks()->pluck('kind')->all());
+        Process::assertNotRan(fn ($process) => in_array('-l', $process->command, true) && end($process->command) === 'rm -rf ~');
+
+        $this->authenticateAdmin()
+            ->postJson("/api/concord/shared/{$room->share_token}/messages", ['body' => 'run the tests'])
+            ->assertOk();
+
+        Process::assertRan(fn ($process) => in_array('-l', $process->command, true) && end($process->command) === 'run the tests');
     }
 }

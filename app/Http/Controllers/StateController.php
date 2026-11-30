@@ -35,7 +35,7 @@ class StateController extends Controller
             }
         }
 
-        $userRole = $sessionUser['role'] ?? 'admin';
+        $userRole = $sessionUser['role'] ?? 'no_role';
         $isAdmin = $userRole === 'admin';
 
         $globalKey = trim(Setting::read('openrouter')['api_key'] ?? '');
@@ -77,7 +77,7 @@ class StateController extends Controller
             ],
             'concord' => [
                 // Group chats are the ones that belong to a deployed session.
-                'rooms' => ConcordRoom::query()
+                'rooms' => ConcordRoom::visibleTo($sessionUser)
                     ->whereNotNull('agent_session_id')
                     ->withCount(['participants', 'messages', 'invites', 'localTasks'])
                     ->latest('updated_at')

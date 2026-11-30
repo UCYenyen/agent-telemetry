@@ -35,6 +35,11 @@ class AgentSessionManager
 
     private const DIALOG = '/\[y\/n\]|\(y\/N\)|Do you want to proceed\?|Press Enter to continue|Allow .* to execute/';
 
+    // The container shell the tmux pane opens in; the agent CLIs then change to the session's workdir on the host.
+    private const TMUX_CWD = '/root';
+
+    private const CLAUDE_WRAPPER = '/home/ubuntu/applications/agent-claude.sh';
+
     private const REMOTE_URL = '/https:\/\/(claude\.ai\/code\/[^\s\x1b]+|antigravity\.google(?:\.com)?\/[^\s\x1b]+)/';
 
     public function __construct(private Tmux $tmux, private OpenRouter $openRouter) {}
@@ -62,19 +67,20 @@ class AgentSessionManager
         $room = $hub->createSessionRoom($title, $ownerEmail, $name);
         $concordFlags = $agent === 'claude' ? $hub->vpsClaudeConfig($room, $ownerEmail, $name, $title) : null;
 
-        if (! $useOpenRouter && ! $this->tmux->create($name, $this->command($agent, $model, $title, $concordFlags), '/root')) {
-            Log::warning("[session] tmux session creation failed for {$name}");
-        }
-
         $session = AgentSession::create([
             'name' => $name,
             'title' => $title,
             'agent' => $agent,
             'model' => $model,
             'workdir' => $workdir,
+            'claude_session_id' => (string) Str::uuid(),
             'use_openrouter' => $useOpenRouter,
             'fallback_enabled' => $fallbackEnabled,
         ]);
+
+        if (! $useOpenRouter && ! $this->tmux->create($name, $this->command($session, $concordFlags), self::TMUX_CWD)) {
+            Log::warning("[session] tmux session creation failed for {$name}");
+        }
 
         $room->update(['agent_session_id' => $session->id]);
         $room->participants()->update(['agent_session_id' => $session->id, 'model' => $model]);
@@ -196,9 +202,12 @@ class AgentSessionManager
             return $session;
         }
 
-        $workdir = $session->workdir
-            ?: $this->tmux->currentPath($session->name)
-            ?: Setting::read('defaults')['workdir'];
+        $session->workdir = $session->workdir ?: Setting::read('defaults')['workdir'];
+
+        // A fresh start gets a new conversation; resuming reopens the one this session owns.
+        if (! $resume || ! $session->claude_session_id) {
+            $session->claude_session_id = (string) Str::uuid();
+        }
 
         $concordFlags = null;
 
@@ -208,11 +217,11 @@ class AgentSessionManager
 
         $this->tmux->kill($session->name);
 
-        if (! $this->tmux->create($session->name, $this->command($session->agent, $session->model ?: 'auto', $session->title, $concordFlags, $resume), '/root')) {
+        if (! $this->tmux->create($session->name, $this->command($session, $concordFlags, $resume), self::TMUX_CWD)) {
             Log::warning("[session] tmux session restart failed for {$session->name}");
         }
 
-        $session->fill(['workdir' => $workdir, 'remote_url' => null])->save();
+        $session->fill(['remote_url' => null])->save();
 
         return $session;
     }
@@ -432,20 +441,31 @@ class AgentSessionManager
         }
     }
 
-    private function command(string $agent, string $model, string $title, ?array $concordFlags = null, bool $resume = false): string
+    /**
+     * The shell line typed into the session's tmux pane. Both CLIs run on the host (see
+     * docker/agy and docker/agent-claude.sh), which start in the session's working directory.
+     */
+    private function command(AgentSession $session, ?array $concordFlags = null, bool $resume = false): string
     {
-        if ($agent === 'antigravity') {
-            return sprintf('%s --mode accept-edits --model %s --remote-control', config('agenthost.agy_bin'), escapeshellarg($model));
+        $model = $session->model ?: 'auto';
+        $workdir = $session->workdir ?: Setting::read('defaults')['workdir'];
+
+        if ($session->agent === 'antigravity') {
+            return sprintf('AGENT_WORKDIR=%s %s --mode accept-edits --model %s --remote-control', escapeshellarg($workdir), config('agenthost.agy_bin'), escapeshellarg($model));
         }
 
         $defaults = Setting::read('defaults');
         [$cliModel, $effort] = $this->splitClaudeModel($model);
+        $title = $session->title;
 
         [$mcpConfig, $settings] = $concordFlags ?? [null, null];
 
         return sprintf(
-            'nsenter -t 1 -m -u -i -n -p -- runuser -u ubuntu -- /home/ubuntu/applications/agent-claude.sh %s%s--permission-mode %s --model %s --effort %s --autocompact auto -n %s --remote-control %s',
-            $resume ? '--continue ' : '',
+            'nsenter -t 1 -m -u -i -n -p -- runuser -u ubuntu -- env AGENT_WORKDIR=%s AGENT_SESSION_ID=%s AGENT_RESUME=%d %s %s--permission-mode %s --model %s --effort %s --autocompact auto -n %s --remote-control %s',
+            escapeshellarg($workdir),
+            escapeshellarg((string) $session->claude_session_id),
+            $resume ? 1 : 0,
+            self::CLAUDE_WRAPPER,
             $mcpConfig ? sprintf('--mcp-config %s --settings %s ', escapeshellarg($mcpConfig), escapeshellarg($settings)) : '',
             escapeshellarg($defaults['permission_mode']),
             escapeshellarg($cliModel),
@@ -482,7 +502,7 @@ class AgentSessionManager
         Sleep::for(500)->milliseconds();
         $this->tmux->send($session->name, '/exit');
         Sleep::for(500)->milliseconds();
-        $this->tmux->send($session->name, $this->command('antigravity', $model, $session->title));
+        $this->tmux->send($session->name, $this->command($session));
         Sleep::for(1)->second();
 
         if ($session->last_prompt) {

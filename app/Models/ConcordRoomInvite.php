@@ -13,9 +13,13 @@ class ConcordRoomInvite extends Model
         'email',
         'name',
         'role',
+        'user_id',
         'invite_token',
         'accepted_at',
     ];
+
+    // An invite link grants its role, so only admins see it (ConcordRoomController::formatRoom).
+    protected $hidden = ['invite_token', 'user_id'];
 
     protected static function booted(): void
     {

@@ -23,7 +23,7 @@ class RequireAdmin
             }
         }
 
-        $role = is_array($sessionUser) ? ($sessionUser['role'] ?? 'admin') : 'admin';
+        $role = is_array($sessionUser) ? ($sessionUser['role'] ?? 'no_role') : 'no_role';
 
         if ($role === 'admin') {
             return $next($request);

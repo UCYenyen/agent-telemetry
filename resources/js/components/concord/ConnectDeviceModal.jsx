@@ -33,7 +33,7 @@ export default function ConnectDeviceModal({ open, room, currentUser, visitorEma
     if (accountEmail) connectQuery.set('email', accountEmail);
     if (userName) connectQuery.set('user', userName);
     connectQuery.set('channel', instantPrompts ? 'yes' : 'no');
-    const oneLineCommand = `curl -fsSL "${baseUrl}/connect/${room.share_token}${connectQuery.toString() ? `?${connectQuery}` : ''}" | bash`;
+    const oneLineCommand = `curl -fsSL "${baseUrl}/connect/${room.mcp_token}${connectQuery.toString() ? `?${connectQuery}` : ''}" | bash`;
 
     const mcpBaseEndpoint = room.mcp_endpoint || `${baseUrl}/api/concord/mcp/${room.mcp_token}`;
     const mcpUrl = `${mcpBaseEndpoint}?${new URLSearchParams({ user_email: accountEmail, user_name: userName, device_name: deviceName })}`;
