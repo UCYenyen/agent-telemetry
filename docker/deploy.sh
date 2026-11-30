@@ -32,7 +32,8 @@ retry() {
 # Download first, then switch: a failed fetch must never leave the folder on a stale branch
 retry git fetch origin "$branch"
 git checkout "$branch"
-git merge --ff-only "origin/$branch"
+# Local edits on this server (such as graph files rewritten by hooks) are set aside and put back, not a reason to fail
+git merge --ff-only --autostash "origin/$branch"
 
 # Pull with the job's short-lived token in a throwaway config; the host's own logins stay untouched
 export DOCKER_CONFIG

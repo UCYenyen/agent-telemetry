@@ -88,7 +88,7 @@ jobs:
             ssh -i "$RUNNER_TEMP/key" -p "$VPS_PORT" \
               -o StrictHostKeyChecking=accept-new -o ConnectTimeout=30 -o ServerAliveInterval=15 \
               "$VPS_USER@$VPS_HOST" \
-              "/var/www/PersonalProject/llm/docker/deploy.sh deploy $BRANCH $TOKEN" || status=$?
+              "/var/www/websites/agent-telemetry/docker/deploy.sh deploy $BRANCH $TOKEN" || status=$?
 
             [ "$status" -ne 255 ] && exit "$status"
             echo "::warning::SSH connection failed (attempt $attempt), retrying in 20s"
