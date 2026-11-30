@@ -11,13 +11,21 @@ export function AppProvider({ children }) {
     const [message, setMessage] = useState(null);
     const [tone, setTone] = useState('info');
     const toastTimer = useRef(null);
+    const loadedBuild = useRef(null);
 
     const searchParams = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
     const sharedToken = searchParams?.get('invite') || searchParams?.get('room') || null;
 
     const reload = useCallback(async () => {
         try {
-            setState(await api.get('/api/state'));
+            const next = await api.get('/api/state');
+            // A deploy changed the frontend: load it, or this tab keeps running the old code.
+            if (loadedBuild.current && next.build && next.build !== loadedBuild.current) {
+                window.location.reload();
+                return;
+            }
+            loadedBuild.current ??= next.build;
+            setState(next);
             setSyncedAt(new Date());
         } catch {
             setSyncedAt(false);

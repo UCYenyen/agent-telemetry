@@ -1,17 +1,17 @@
 # Graph Report - agent-telemetry  (2026-11-30)
 
 ## Corpus Check
-- 199 files · ~59,622 words
+- 199 files · ~59,704 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 19 file(s) not represented in the graph (top: (none) 8, .css 8, .example 1)
 
 ## Summary
-- 1041 nodes · 2259 edges · 111 communities (34 shown, 77 thin omitted)
+- 1042 nodes · 2259 edges · 117 communities (33 shown, 84 thin omitted)
 - Extraction: 95% EXTRACTED · 5% INFERRED · 0% AMBIGUOUS · INFERRED: 117 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `da5e4193`
+- Built from commit: `3b7c1bc2`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -19,7 +19,7 @@
 - AgentSession
 - ConcordRoom
 - Illuminate\Http\JsonResponse
-- ConcordSharedController.php
+- ConcordRoomController.php
 - PromptImageTest.php
 - Illuminate\Http\Request
 - Frontend Design Skill
@@ -30,7 +30,7 @@
 - Illuminate\Database\Schema\Blueprint
 - Agent Host
 - useApp
-- Illuminate\Http\Response
+- web.php
 - Fallback
 - CouncilRoom
 - composer.json
@@ -38,7 +38,7 @@
 - CouncilTest.php
 - CouncilStream.jsx
 - LoginController.php
-- Illuminate\Database\Eloquent\Model
+- Illuminate\Database\Eloquent\Relations\BelongsTo
 - package.json
 - with
 - TestCase
@@ -78,51 +78,52 @@
 - deploy.sh
 - on
 - StateController.php
+- Illuminate\Database\Eloquent\Model
+- Illuminate\Http\Response
+- Illuminate\Support\Str
+- App\Models\ConcordRoom
+- User
 
 ## God Nodes (most connected - your core abstractions)
-1. `ConcordRoom` - 55 edges
+1. `ConcordRoom` - 54 edges
 2. `useApp()` - 47 edges
 3. `AgentSessionManager` - 36 edges
 4. `react` - 27 edges
-5. `ConcordHubService` - 24 edges
+5. `ConcordHubService` - 23 edges
 6. `ConcordMcpServer` - 23 edges
-7. `AgentSession` - 22 edges
+7. `AgentSession` - 21 edges
 8. `ConcordParticipant` - 21 edges
 9. `ConcordSharedController` - 21 edges
 10. `ConcordRoomController` - 19 edges
 
 ## Surprising Connections (you probably didn't know these)
+- `SessionMessageController` --inherits--> `Controller`  [EXTRACTED]
+  app/Http/Controllers/SessionMessageController.php → app/Http/Controllers/Controller.php
 - `AgentSessionController` --references--> `AgentSessionManager`  [EXTRACTED]
   app/Http/Controllers/AgentSessionController.php → app/Services/AgentSessionManager.php
 - `AgentSessionManager` --references--> `OpenRouter`  [EXTRACTED]
   app/Services/AgentSessionManager.php → app/Services/OpenRouter.php
-- `SessionMessageController` --inherits--> `Controller`  [EXTRACTED]
-  app/Http/Controllers/SessionMessageController.php → app/Http/Controllers/Controller.php
-- `ConcordRoomController` --inherits--> `Controller`  [EXTRACTED]
-  app/Http/Controllers/ConcordRoomController.php → app/Http/Controllers/Controller.php
 - `ConcordMcpTest` --inherits--> `TestCase`  [EXTRACTED]
   tests/Feature/ConcordMcpTest.php → tests/TestCase.php
+- `ConcordRoomController` --inherits--> `Controller`  [EXTRACTED]
+  app/Http/Controllers/ConcordRoomController.php → app/Http/Controllers/Controller.php
 
 ## Import Cycles
 - None detected.
 
-## Communities (111 total, 77 thin omitted)
+## Communities (117 total, 84 thin omitted)
 
 ### Community 0 - "AgentSession"
 Cohesion: 0.06
-Nodes (10): HashPassword, MonitorAgents, {closure#1}(), SessionMessageController, AgentSession, AgentSessionManager, {closure#1}(), {closure#3}() (+2 more)
+Nodes (11): HashPassword, MonitorAgents, {closure#1}(), SessionMessageController, ReplyViaOpenRouter, AgentSession, AgentSessionManager, {closure#1}() (+3 more)
 
 ### Community 1 - "ConcordRoom"
-Cohesion: 0.08
+Cohesion: 0.07
 Nodes (7): ConcordParticipant, ConcordRoom, ConcordHubService, {closure#1}(), {closure#6}(), ConcordMcpServer, ConcordMcpTest
 
 ### Community 2 - "Illuminate\Http\JsonResponse"
-Cohesion: 0.13
-Nodes (6): AdvisorController, AgentSessionController, Controller, CouncilRoomController, CouncilSettingsController, OpenRouterModelController
-
-### Community 3 - "ConcordSharedController.php"
-Cohesion: 0.12
-Nodes (3): {closure#1}(), ConcordRoomInvite, User
+Cohesion: 0.14
+Nodes (4): AdvisorController, AgentSessionController, CouncilSettingsController, Setting
 
 ### Community 6 - "Frontend Design Skill"
 Cohesion: 0.50
@@ -144,17 +145,17 @@ Nodes (6): Agent Host, Layout, Run (development), Run (production), Setup, Tests
 Cohesion: 0.06
 Nodes (78): react, App(), AgentBadge(), ChatComposer(), Modal(), ModelSelect(), OpenRouterToggle(), PanelHeader() (+70 more)
 
-### Community 14 - "Illuminate\Http\Response"
-Cohesion: 0.13
-Nodes (3): FallbackController, SettingsController, Setting
+### Community 14 - "web.php"
+Cohesion: 0.12
+Nodes (5): Controller, FallbackController, OpenRouterModelController, SettingsController, StateController
 
 ### Community 15 - "Fallback"
-Cohesion: 0.08
-Nodes (9): {closure#1}(), Advisor, Fallback, {closure#9}(), LlmCascade, {closure#1}(), {closure#2}(), OpenRouter (+1 more)
+Cohesion: 0.10
+Nodes (6): Fallback, LlmCascade, {closure#1}(), {closure#2}(), OpenRouter, DatabaseSeeder
 
 ### Community 16 - "CouncilRoom"
 Cohesion: 0.09
-Nodes (5): {closure#1}(), ReplyViaOpenRouter, RunCouncilDeliberation, CouncilRoom, CouncilService
+Nodes (5): {closure#1}(), RunCouncilDeliberation, CouncilRoom, SessionMessage, CouncilService
 
 ### Community 17 - "composer.json"
 Cohesion: 0.04
@@ -167,10 +168,6 @@ Nodes (3): CouncilTest, FallbackChainTest, TestCase
 ### Community 20 - "CouncilStream.jsx"
 Cohesion: 0.11
 Nodes (21): EmptyState(), WorkingIndicator(), ChatMessage(), ChatPane(), CouncilEmptyState(), PROMPTS, CouncilStream(), DIVIDERS (+13 more)
-
-### Community 22 - "Illuminate\Database\Eloquent\Model"
-Cohesion: 0.06
-Nodes (8): ConcordLocalTask, ConcordMessage, {closure#1}(), {closure#2}(), {closure#1}(), CouncilMessage, SessionMessage, {closure#9}()
 
 ### Community 23 - "package.json"
 Cohesion: 0.11
@@ -244,25 +241,29 @@ Nodes (3): HOME, PATH, agent-claude.sh script
 Cohesion: 0.50
 Nodes (4): on, push, workflow_dispatch, branches
 
+### Community 111 - "Illuminate\Database\Eloquent\Model"
+Cohesion: 0.21
+Nodes (4): Advisor, ConcordMessage, CouncilMessage, {closure#9}()
+
 ## Knowledge Gaps
 - **2 isolated node(s):** `HOME`, `PATH`
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 368 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **77 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 369 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **84 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `ConcordRoom` connect `ConcordRoom` to `ConcordSharedController.php`, `PromptImageTest.php`, `Illuminate\Http\Request`, `ConcordRoomController`, `StateController.php`, `Illuminate\Http\Response`, `ConcordHubTest`, `Illuminate\Database\Eloquent\Model`?**
-  _High betweenness centrality (0.070) - this node is a cross-community bridge._
+- **Why does `ConcordRoom` connect `ConcordRoom` to `ConcordRoomController.php`, `PromptImageTest.php`, `Illuminate\Http\Request`, `ConcordRoomController`, `Illuminate\Database\Eloquent\Model`, `Illuminate\Http\Response`, `ConcordHubTest`, `App\Services\ConcordHubService`, `App\Models\ConcordRoom`, `Illuminate\Database\Eloquent\Relations\BelongsTo`?**
+  _High betweenness centrality (0.055) - this node is a cross-community bridge._
 - **What connects `HOME`, `PATH` to the rest of the system?**
   _2 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `AgentSession` be split into smaller, more focused modules?**
-  _Cohesion score 0.06393606393606394 - nodes in this community are weakly interconnected._
-- **Why does `AgentSession` connect `AgentSession` to `Illuminate\Http\JsonResponse`, `PromptImageTest.php`, `AgentSessionTest.php`, `StateController.php`, `Illuminate\Http\Response`, `Illuminate\Database\Eloquent\Model`?**
-  _High betweenness centrality (0.027) - this node is a cross-community bridge._
+  _Cohesion score 0.06112616681722373 - nodes in this community are weakly interconnected._
+- **Why does `AgentSessionManager` connect `AgentSession` to `Illuminate\Http\JsonResponse`, `ConcordRoomController.php`, `ConcordRoomController`, `Fallback`, `Illuminate\Http\Response`?**
+  _High betweenness centrality (0.022) - this node is a cross-community bridge._
 - **Should `ConcordRoom` be split into smaller, more focused modules?**
-  _Cohesion score 0.08056265984654731 - nodes in this community are weakly interconnected._
-- **Why does `Setting` connect `Illuminate\Http\Response` to `AgentSession`, `Illuminate\Http\JsonResponse`, `PromptImageTest.php`, `StateController.php`, `Fallback`, `CouncilRoom`, `CouncilTest.php`, `Illuminate\Database\Eloquent\Model`?**
-  _High betweenness centrality (0.024) - this node is a cross-community bridge._
+  _Cohesion score 0.07135135135135136 - nodes in this community are weakly interconnected._
+- **Why does `CouncilRoom` connect `CouncilRoom` to `StateController.php`, `Illuminate\Database\Eloquent\Model`, `Illuminate\Http\Response`, `CouncilTest.php`, `Illuminate\Database\Eloquent\Relations\BelongsTo`?**
+  _High betweenness centrality (0.018) - this node is a cross-community bridge._
 - **Should `Illuminate\Http\JsonResponse` be split into smaller, more focused modules?**
-  _Cohesion score 0.12681159420289856 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.14285714285714285 - nodes in this community are weakly interconnected._

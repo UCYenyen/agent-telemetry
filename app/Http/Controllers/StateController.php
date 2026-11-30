@@ -14,6 +14,7 @@ use App\Services\OpenRouter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Vite;
 
 class StateController extends Controller
 {
@@ -56,6 +57,8 @@ class StateController extends Controller
             : collect([]);
 
         return response()->json([
+            // Lets an open dashboard notice a new deploy and load its code.
+            'build' => Vite::manifestHash(),
             'user' => [
                 ...$sessionUser,
                 'role' => $userRole,
